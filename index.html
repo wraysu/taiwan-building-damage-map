@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>台灣建物災損視覺化儀表板 - GitHub 版</title>
+
+  <!-- 載入 ArcGIS Maps SDK for JavaScript 4.31 -->
+  <link rel="stylesheet" href="https://js.arcgis.com/4.31/esri/themes/light/main.css">
+  <script src="https://js.arcgis.com/4.31/"></script>
+
+  <style>
+    html, body, #viewDiv {
+      padding: 0; margin: 0; height: 100%; width: 100%;
+      background-color: #0f172a;
+      overflow: hidden;
+      font-family: "Microsoft JhengHei", "Segoe UI", sans-serif;
+    }
+
+    
+    /* 控制面板 */
+    #controlPanel {
+      position: absolute; top: 20px; right: 20px; width: 340px;
+      background: rgba(255, 255, 255, 0.98);
+      padding: 24px;
+      border-radius: 28px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+      z-index: 100;
+      border-top: 10px solid #10b981;
+    }
+    h3 { margin: 0; font-size: 22px; font-weight: 900; color: #1e293b; letter-spacing: -1px; }
+    .desc { font-size: 12px; color: #64748b; margin: 8px 0 20px 0; line-height: 1.6; }
+
+    /* 統計按鈕樣式 */
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+    .red-yellow-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+    .stat-btn {
+      border: 2px solid #f1f5f9; background: #fff; padding: 12px; border-radius: 18px;
+      cursor: pointer; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+      text-align: left;
+    }
+    .stat-btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
+    .stat-btn.off { opacity: 0.5; filter: grayscale(1); background: #f8fafc; border-color: #e2e8f0; }
+
+    .btn-label { font-size: 10px; font-weight: 800; text-transform: uppercase; }
+    .btn-value { font-size: 18px; font-weight: 900; }
+    .btn-status { font-size: 9px; font-weight: bold; color: #94a3b8; }
+
+    /* 各等級顏色 */
+    .collapse { color: #ef4444; } .collapse-bg { border-color: #fee2e2; }
+    .extensive { color: #f59e0b; } .extensive-bg { border-color: #ffedd5; }
+    .moderate { color: #eab308; } .moderate-bg { border-color: #fef9c3; }
+    .slight { color: #22c55e; } .slight-bg { border-color: #dcfce7; }
+    
+    /* 紅黃單顏色 */
+    .red-tag { color: #dc2626; } .red-tag-bg { border-color: #fecaca; }
+    .yellow-tag { color: #f59e0b; } .yellow-tag-bg { border-color: #fef3c7; }
+
+    #infoBox {
+      margin-top: 15px; padding: 12px; border-radius: 12px;
+      background: #f0f9ff; color: #0369a1; font-size: 11px; font-weight: 600;
+      border-left: 4px solid #10b981; line-height: 1.5;
+    }
+
+    /* 圓餅圖容器 */
+    #pieChartContainer {
+      margin-top: 20px; padding: 15px; border-radius: 12px;
+      background: #f8fafc; border: 1px solid #e2e8f0;
+      text-align: center;
+    }
+    #pieChart {
+      width: 200px; height: 200px; margin: 0 auto;
+      cursor: pointer;
+    }
+    .chart-legend {
+      margin-top: 12px; display: flex; justify-content: center; gap: 12px;
+      flex-wrap: wrap; font-size: 10px;
+    }
+    .legend-item {
+      display: flex; align-items: center; gap: 4px;
+      cursor: pointer; padding: 2px 6px; border-radius: 4px;
+      transition: background-color 0.2s;
+    }
+    .legend-item:hover { background: #f1f5f9; }
+    .legend-item.disabled { opacity: 0.4; }
+    .legend-color {
+      width: 12px; height: 12px; border-radius: 2px;
+    }
+  </style>
+</head>
+<body>
+
+  
+  <div id="controlPanel">
+    <h3>災損儀表板 (20250121)</h3>
+    <p class="desc">系統自動從 <code>/data</code> 讀取 CSV。點擊卡片可切換該等級建物在「彩色標記」與「灰階白膜」之間切換。</p>
+
+    <div class="stats-grid">
+      <div id="btn-collapse" class="stat-btn collapse-bg" onclick="toggleVisibility('collapse')">
+        <span class="btn-label collapse">完全損壞</span>
+        <span id="val-collapse" class="btn-value collapse">0</span>
+        <span class="btn-status">顯示中</span>
+      </div>
+      <div id="btn-extensive" class="stat-btn extensive-bg" onclick="toggleVisibility('extensive')">
+        <span class="btn-label extensive">嚴重損壞</span>
+        <span id="val-extensive" class="btn-value extensive">0</span>
+        <span class="btn-status">顯示中</span>
+      </div>
+      <div id="btn-moderate" class="stat-btn moderate-bg" onclick="toggleVisibility('moderate')">
+        <span class="btn-label moderate">中度損壞</span>
+        <span id="val-moderate" class="btn-value moderate">0</span>
+        <span class="btn-status">顯示中</span>
+      </div>
+      <div id="btn-slight" class="stat-btn slight-bg" onclick="toggleVisibility('slight')">
+        <span class="btn-label slight">輕微損壞</span>
+        <span id="val-slight" class="btn-value slight">0</span>
+        <span class="btn-status">顯示中</span>
+      </div>
+    </div>
+    
+    <h4 style="margin: 15px 0 10px 0; font-size: 14px; font-weight: 700; color: #1e293b;">紅黃單圖層</h4>
+    <div class="red-yellow-grid">
+      <div id="btn-red-tag" class="stat-btn red-tag-bg" onclick="toggleRedYellowTag('red')">
+        <span class="btn-label red-tag">紅單</span>
+        <span id="val-red-tag" class="btn-value red-tag">0</span>
+        <span class="btn-status">顯示中</span>
+      </div>
+      <div id="btn-yellow-tag" class="stat-btn yellow-tag-bg" onclick="toggleRedYellowTag('yellow')">
+        <span class="btn-label yellow-tag">黃單</span>
+        <span id="val-yellow-tag" class="btn-value yellow-tag">0</span>
+        <span class="btn-status">顯示中</span>
+      </div>
+    </div>
+
+    <div id="infoBox">正在讀取數據...</div>
+    
+    <div id="pieChartContainer">
+      <h4 style="margin: 0 0 10px 0; font-size: 14px; font-weight: 700; color: #1e293b;">損壞等級分佈</h4>
+      <canvas id="pieChart"></canvas>
+      <div class="chart-legend" id="chartLegend"></div>
+    </div>
+  </div>
+
+  <div id="viewDiv"></div>
+
+  <script>
+    require([
+      "esri/config", "esri/Map", "esri/views/SceneView", "esri/layers/SceneLayer",
+      "esri/renderers/UniqueValueRenderer", "esri/symbols/MeshSymbol3D",
+      "esri/symbols/FillSymbol3DLayer", "esri/identity/IdentityManager",
+      "esri/layers/GraphicsLayer", "esri/Graphic", "esri/geometry/Point",
+      "esri/symbols/PointSymbol3D", "esri/symbols/ObjectSymbol3DLayer"
+    ], function(esriConfig, Map, SceneView, SceneLayer, UniqueValueRenderer, MeshSymbol3D, FillSymbol3DLayer, IdentityManager, GraphicsLayer, Graphic, Point, PointSymbol3D, ObjectSymbol3DLayer) {
+
+      // --- 核心安全性設定 ---
+      IdentityManager.enabled = false;
+      esriConfig.apiKey = "";
+      esriConfig.request.interceptors.push({
+        urls: [/i3s\.nlsc\.gov\.tw/],
+        before: function(params) {
+          params.requestOptions.withCredentials = false;
+          params.requestOptions.authMode = "anonymous";
+        }
+      });
+
+      const countyConfigs = [
+        { name: "嘉義縣", url: "https://i3s.nlsc.gov.tw/building/i3s/SceneServer/layers/14" },
+        { name: "臺南市", url: "https://i3s.nlsc.gov.tw/building/i3s/SceneServer/layers/3" },
+        { name: "嘉義市", url: "https://i3s.nlsc.gov.tw/building/i3s/SceneServer/layers/8" }
+      ];
+
+      let damageData = [];
+      let visibility = { collapse: true, extensive: true, moderate: true, slight: true };
+      let loadedLayers = {};
+      
+      // 紅黃單資料管理
+      let redYellowData = [];
+      let redYellowVisibility = { red: true, yellow: true };
+      let redYellowGraphicsLayer = null;
+      let buildingGeometryCache = {}; // 快取建物幾何資訊
+
+      const arcgisMap = new Map({ basemap: "satellite", ground: "world-elevation" });
+      const view = new SceneView({
+        container: "viewDiv", map: arcgisMap,
+        camera: { position: [120.55, 23.25, 10000], tilt: 55, heading: 0 },
+        qualityProfile: "high"
+      });
+
+      // 1. 自動從 data 資料夾讀取 CSV
+      async function loadCSV() {
+        try {
+          const response = await fetch('./data/EQEvt_20250121損壞狀態.csv');
+          if (!response.ok) throw new Error("CSV Not Found");
+          const text = await response.text();
+          const lines = text.split(/\r?\n/);
+          const counts = { collapse: 0, extensive: 0, moderate: 0, slight: 0 };
+
+          for (let i = 1; i < lines.length; i++) {
+            if (!lines[i]) continue;
+            const cols = lines[i].split(',');
+            const county = cols[1]?.trim(); // 縣市
+            const township = cols[2]?.trim(); // 鄉鎮
+            const buildId = cols[3]?.trim(); // 建築ID
+            const s = cols[4]?.trim().toLowerCase(); // 損壞狀態
+            
+                        
+            if (!buildId || !s) continue;
+            damageData.push({ id: buildId, status: s, county: county });
+            if (counts.hasOwnProperty(s)) {
+              counts[s]++;
+            } else {
+              // 跳過未知狀態的資料
+            }
+          }
+
+          document.getElementById('val-collapse').innerText = counts.collapse.toLocaleString();
+          document.getElementById('val-extensive').innerText = counts.extensive.toLocaleString();
+          document.getElementById('val-moderate').innerText = counts.moderate.toLocaleString();
+          document.getElementById('val-slight').innerText = counts.slight.toLocaleString();
+          
+          document.getElementById('infoBox').innerHTML = `✅ 數據載入成功。總計 ${damageData.length.toLocaleString()} 筆建物資料。<br>點擊上方卡片或圓餅圖可切換圖層顯示。`;
+          drawPieChart(counts);
+          await loadRedYellowData();
+          applyVisualization();
+        } catch (err) {
+          document.getElementById('infoBox').innerHTML = "⚠️ 讀取失敗：請確認 data 資料夾內有 CSV 檔案。";
+        }
+      }
+
+      // 圓餅圖繪製函數
+      function drawPieChart(counts) {
+        const canvas = document.getElementById('pieChart');
+        const ctx = canvas.getContext('2d');
+        const radius = 80;
+        
+        // 設定畫布大小
+        canvas.width = 200;
+        canvas.height = 200;
+        
+        // 在設定畫布大小後重新計算中心點
+        const centerX = canvas.width / 2;
+        const centerY = canvas.height / 2;
+        
+        // 資料和顏色設定
+        const data = [
+          { label: '完全損壞', value: counts.collapse, color: '#ef4444', key: 'collapse' },
+          { label: '嚴重損壞', value: counts.extensive, color: '#f59e0b', key: 'extensive' },
+          { label: '中度損壞', value: counts.moderate, color: '#eab308', key: 'moderate' },
+          { label: '輕微損壞', value: counts.slight, color: '#22c55e', key: 'slight' }
+        ];
+        
+        // 計算總數和角度
+        const total = data.reduce((sum, item) => sum + item.value, 0);
+        let currentAngle = -Math.PI / 2; // 從頂部開始
+        
+        // 清空畫布
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        // 繪製圓餅圖
+        data.forEach((item, index) => {
+          if (item.value === 0) return;
+          
+          const sliceAngle = (item.value / total) * 2 * Math.PI;
+          
+          // 繪製扇形
+          ctx.beginPath();
+          ctx.moveTo(centerX, centerY);
+          ctx.arc(centerX, centerY, radius, currentAngle, currentAngle + sliceAngle);
+          ctx.closePath();
+          
+          // 根據可見性設定顏色
+          if (!visibility[item.key]) {
+            // 關閉狀態：使用灰階半透明
+            ctx.fillStyle = 'rgba(200, 200, 200, 0.5)';
+          } else {
+            // 開啟狀態：使用原色
+            ctx.fillStyle = item.color;
+          }
+          ctx.fill();
+          
+          // 繪製邊框
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          
+          currentAngle += sliceAngle;
+        });
+        
+        // 建立圖例
+        createLegend(data);
+        
+        // 加入點擊事件
+        canvas.onclick = function(event) {
+          const rect = canvas.getBoundingClientRect();
+          const x = event.clientX - rect.left;
+          const y = event.clientY - rect.top;
+          
+          // 計算點擊位置對應的角度
+          const dx = x - centerX;
+          const dy = y - centerY;
+          const distance = Math.sqrt(dx * dx + dy * dy);
+          
+          if (distance <= radius) {
+            let clickAngle = Math.atan2(dy, dx) + Math.PI / 2;
+            if (clickAngle < 0) clickAngle += 2 * Math.PI;
+            
+            // 找出對應的扇形
+            let testAngle = 0;
+            for (const item of data) {
+              if (item.value === 0) continue;
+              const sliceAngle = (item.value / total) * 2 * Math.PI;
+              if (clickAngle >= testAngle && clickAngle < testAngle + sliceAngle) {
+                toggleVisibility(item.key);
+                break;
+              }
+              testAngle += sliceAngle;
+            }
+          }
+        };
+      }
+      
+      // 建立圖例
+      function createLegend(data) {
+        const legendContainer = document.getElementById('chartLegend');
+        legendContainer.innerHTML = '';
+        
+        data.forEach(item => {
+          if (item.value === 0) return;
+          
+          const legendItem = document.createElement('div');
+          legendItem.className = 'legend-item';
+          legendItem.dataset.key = item.key;
+          legendItem.onclick = () => toggleVisibility(item.key);
+          
+          const colorBox = document.createElement('div');
+          colorBox.className = 'legend-color';
+          colorBox.style.backgroundColor = item.color;
+          
+          const label = document.createElement('span');
+          label.textContent = `${item.label} (${item.value.toLocaleString()})`;
+          
+          legendItem.appendChild(colorBox);
+          legendItem.appendChild(label);
+          legendContainer.appendChild(legendItem);
+        });
+      }
+      
+      // 更新圖例狀態
+      function updateLegendStatus() {
+        document.querySelectorAll('.legend-item').forEach(item => {
+          const key = item.dataset.key;
+          if (!visibility[key]) {
+            item.classList.add('disabled');
+          } else {
+            item.classList.remove('disabled');
+          }
+        });
+      }
+
+      // 紅黃單資料載入函數
+      async function loadRedYellowData() {
+        try {
+          const response = await fetch('./data/0121大埔地震紅黃單_MDUES-2.csv');
+          if (!response.ok) throw new Error("紅黃單 CSV Not Found");
+          const text = await response.text();
+          const lines = text.split(/\r?\n/);
+          const counts = { red: 0, yellow: 0 };
+
+          for (let i = 1; i < lines.length; i++) {
+            if (!lines[i]) continue;
+            const cols = lines[i].split(',');
+            const name = cols[0]?.trim();
+            const lon = parseFloat(cols[1]?.trim());
+            const lat = parseFloat(cols[2]?.trim());
+            const city = cols[3]?.trim();
+            const town = cols[4]?.trim();
+            const type = cols[5]?.trim();
+            const source = cols[6]?.trim();
+            const modelId = cols[7]?.trim();
+            
+            if (!name || isNaN(lon) || isNaN(lat) || !type) continue;
+            
+            redYellowData.push({
+              name, lon, lat, city, town, type, source, modelId
+            });
+            
+            if (type === '紅單') counts.red++;
+            else if (type === '黃單') counts.yellow++;
+          }
+
+          // 更新統計數字
+          document.getElementById('val-red-tag').innerText = counts.red.toLocaleString();
+          document.getElementById('val-yellow-tag').innerText = counts.yellow.toLocaleString();
+          
+          // 建立圖層
+          await createRedYellowLayer();
+          
+        } catch (err) {
+          console.warn("紅黃單資料載入失敗:", err);
+        }
+      }
+      
+      // 建立紅黃單圖層
+      async function createRedYellowLayer() {
+        redYellowGraphicsLayer = new GraphicsLayer({
+          title: "紅黃單圖層",
+          elevationInfo: { 
+            mode: "relative-to-scene" // 使用 relative-to-scene 模式支援 callout
+          },
+          // 設定圖層順序，確保在建物圖層上方
+          listMode: "show"
+        });
+        
+        // 先移除再重新加入，確保順序正確
+        arcgisMap.remove(redYellowGraphicsLayer);
+        arcgisMap.add(redYellowGraphicsLayer);
+        
+        await updateRedYellowGraphics();
+      }
+      
+      // 更新紅黃單圖形
+      async function updateRedYellowGraphics() {
+        if (!redYellowGraphicsLayer) return;
+        
+        redYellowGraphicsLayer.removeAll();
+        
+        for (const item of redYellowData) {
+          if (!redYellowVisibility[item.type === '紅單' ? 'red' : 'yellow']) continue;
+          
+          // 嘗試匹配建物並獲取幾何資訊
+          const buildingInfo = await getBuildingGeometry(item.modelId);
+          
+          let point;
+          if (buildingInfo) {
+            // 使用建物中心點，不設定固定高度，讓 callout 從地面開始
+            point = new Point({
+              longitude: buildingInfo.centroid.x,
+              latitude: buildingInfo.centroid.y
+              // 移除 z 設定，讓 callout 的 verticalOffset 從地面開始
+            });
+          } else {
+            // 如果找不到建物，使用原始座標，讓 callout 從地面開始
+            point = new Point({
+              longitude: item.lon,
+              latitude: item.lat
+              // 移除 z 設定，讓 callout 的 verticalOffset 從地面開始
+            });
+          }
+          
+          // 建立官方圖標符號（使用 callout 方式）
+          const iconUrl = item.type === '紅單' 
+            ? 'https://dwfile1.ncdr.nat.gov.tw/Disp/Layer3G/Icons/242.png'
+            : 'https://dwfile1.ncdr.nat.gov.tw/Disp/Layer3G/Icons/244.png';
+          
+          // 設定垂直偏移和 callout（降低高度）
+          const verticalOffset = {
+            screenLength: 15,    // 螢幕長度（從40降低到15）
+            maxWorldLength: 50,  // 最大世界長度（從200降低到50）
+            minWorldLength: 10   // 最小世界長度（從35降低到10）
+          };
+          
+          const calloutColor = item.type === '紅單' ? '#dc2626' : '#f59e0b';
+          
+          const symbol = new PointSymbol3D({
+            symbolLayers: [{
+              type: "icon",
+              resource: { href: iconUrl },
+              size: 24,
+              anchor: "center",
+              outline: {
+                color: "white",
+                size: 1
+              },
+              occludedVisibility: {
+                mode: "visible" // 確保 zoom in 時圖標仍然可見
+              }
+            }],
+            verticalOffset: verticalOffset,
+            callout: {
+              type: "line",
+              color: "white",
+              size: 1.5,
+              border: {
+                color: calloutColor
+              }
+            }
+          });
+          
+          const graphic = new Graphic({
+            geometry: point,
+            symbol: symbol,
+            attributes: {
+              name: item.name,
+              type: item.type,
+              city: item.city,
+              town: item.town,
+              modelId: item.modelId,
+              placedOnTop: !!buildingInfo
+            }
+          });
+          
+          redYellowGraphicsLayer.add(graphic);
+        }
+      }
+      
+      // 獲取建物幾何資訊
+      async function getBuildingGeometry(modelId) {
+        if (!modelId) return null;
+        
+        // 去除 Q_ 前綴獲得建物 ID
+        const buildingId = modelId.replace(/^Q_/, '');
+        
+        // 檢查快取
+        if (buildingGeometryCache.hasOwnProperty(buildingId)) {
+          return buildingGeometryCache[buildingId];
+        }
+        
+        // 嘗試從已載入的圖層中查找建物
+        for (const [countyName, layer] of Object.entries(loadedLayers)) {
+          if (!layer) continue;
+          
+          try {
+            // 查詢特定建物
+            const query = layer.createQuery();
+            query.where = `BUILD_ID = '${buildingId}'`;
+            query.outFields = ["BUILD_ID"];
+            query.returnGeometry = true;
+            
+            const result = await layer.queryFeatures(query);
+            
+            if (result.features.length > 0) {
+              const feature = result.features[0];
+              const geometry = feature.geometry;
+              
+              // 計算中心點和高度
+              const centroid = geometry.centroid;
+              const extent = geometry.extent;
+              const height = extent.zmax || 10; // 預設高度10米
+              
+              const buildingInfo = {
+                centroid: { x: centroid.x, y: centroid.y },
+                height: height,
+                extent: extent
+              };
+              
+              // 快取結果
+              buildingGeometryCache[buildingId] = buildingInfo;
+              return buildingInfo;
+            }
+          } catch (e) {
+            // 查詢失敗，繼續下一個圖層
+            continue;
+          }
+        }
+        
+        // 找不到建物，快取 null 避免重複查詢
+        buildingGeometryCache[buildingId] = null;
+        return null;
+      }
+
+      // 2. 渲染邏輯
+      function createSym(color) {
+        return new MeshSymbol3D({
+          symbolLayers: [new FillSymbol3DLayer({
+            material: { color: color, colorMixMode: "replace" },
+            edges: { type: "solid", color: [255, 255, 255, 0.8], size: 1.2 }
+          })]
+        });
+      }
+
+      const bgSym = createSym([255, 255, 255, 0.3]); // 半透明白膜背景
+
+      async function applyVisualization() {
+        const symbols = {
+          collapse: visibility.collapse ? createSym([255, 0, 0, 0.9]) : bgSym,      // 鮮紅色
+          extensive: visibility.extensive ? createSym([255, 165, 0, 0.9]) : bgSym, // 鮮橙色  
+          moderate: visibility.moderate ? createSym([255, 255, 0, 0.9]) : bgSym,    // 鮮黃色
+          slight: visibility.slight ? createSym([0, 255, 0, 0.9]) : bgSym           // 鮮綠色
+        };
+
+        const uvInfos = damageData.map(d => ({
+          value: d.id, symbol: symbols[d.status] || bgSym
+        }));
+
+        const affectedCounties = [...new Set(damageData.map(d => d.county))];
+        const targetConfigs = countyConfigs.filter(c => affectedCounties.includes(c.name));
+
+        for (const config of targetConfigs) {
+          try {
+            let layer;
+            if (!loadedLayers[config.name]) {
+              layer = new SceneLayer({ 
+                url: config.url, 
+                title: config.name, 
+                outFields: ["BUILD_ID"]
+              });
+              
+              await layer.load();
+              arcgisMap.add(layer);
+              loadedLayers[config.name] = layer;
+            } else {
+              layer = loadedLayers[config.name];
+            }
+
+            layer.renderer = new UniqueValueRenderer({
+              field: "BUILD_ID",
+              uniqueValueInfos: uvInfos,
+              defaultSymbol: bgSym
+            });
+          } catch (e) { 
+            // 圖層載入失敗，但不影響其他圖層
+            
+            // 顯示錯誤訊息但不中斷其他圖層
+            const errorInfo = document.getElementById('infoBox');
+            if (!errorInfo.innerHTML.includes('圖層載入失敗')) {
+              errorInfo.innerHTML += `<br>⚠️ 部分圖層載入失敗，統計資料仍正常`;
+            }
+          }
+        }
+      }
+
+      // 3. 圖層切換 UI 邏輯
+      window.toggleVisibility = function(level) {
+        visibility[level] = !visibility[level];
+        const btn = document.getElementById(`btn-${level}`);
+        const statusText = btn.querySelector('.btn-status');
+        
+        if (visibility[level]) {
+          btn.classList.remove('off');
+          statusText.innerText = '顯示中';
+        } else {
+          btn.classList.add('off');
+          statusText.innerText = '已關閉 (灰階)';
+        }
+        
+        // 更新圓餅圖圖例狀態
+        updateLegendStatus();
+        
+        // 重新繪製圓餅圖以反映狀態變化
+        redrawPieChart();
+        
+        applyVisualization();
+      };
+      
+      // 紅黃單圖層切換功能
+      window.toggleRedYellowTag = function(type) {
+        redYellowVisibility[type] = !redYellowVisibility[type];
+        const btn = document.getElementById(`btn-${type}-tag`);
+        const statusText = btn.querySelector('.btn-status');
+        
+        if (redYellowVisibility[type]) {
+          btn.classList.remove('off');
+          statusText.innerText = '顯示中';
+        } else {
+          btn.classList.add('off');
+          statusText.innerText = '已關閉';
+        }
+        
+        // 更新圖層顯示
+        updateRedYellowGraphics();
+      };
+      
+      // 重新繪製圓餅圖（使用現有資料）
+      function redrawPieChart() {
+        const counts = { 
+          collapse: 0, extensive: 0, moderate: 0, slight: 0 
+        };
+        
+        // 重新計算各等級數量
+        damageData.forEach(d => {
+          if (counts.hasOwnProperty(d.status)) {
+            counts[d.status]++;
+          }
+        });
+        
+        drawPieChart(counts);
+      }
+
+      view.when(() => {
+        loadCSV();
+      });
+    });
+  </script>
+</body>
+</html>

@@ -119,17 +119,19 @@
       </div>
     </div>
     
-    <h4 style="margin: 15px 0 10px 0; font-size: 14px; font-weight: 700; color: #1e293b;">紅黃單圖層</h4>
-    <div class="red-yellow-grid">
-      <div id="btn-red-tag" class="stat-btn red-tag-bg" onclick="toggleRedYellowTag('red')">
-        <span class="btn-label red-tag">紅單</span>
-        <span id="val-red-tag" class="btn-value red-tag">0</span>
-        <span class="btn-status">顯示中</span>
-      </div>
-      <div id="btn-yellow-tag" class="stat-btn yellow-tag-bg" onclick="toggleRedYellowTag('yellow')">
-        <span class="btn-label yellow-tag">黃單</span>
-        <span id="val-yellow-tag" class="btn-value yellow-tag">0</span>
-        <span class="btn-status">顯示中</span>
+    <div id="redYellowSection">
+      <h4 style="margin: 15px 0 10px 0; font-size: 14px; font-weight: 700; color: #1e293b;">紅黃單圖層</h4>
+      <div class="red-yellow-grid">
+        <div id="btn-red-tag" class="stat-btn red-tag-bg" onclick="toggleRedYellowTag('red')">
+          <span class="btn-label red-tag">紅單</span>
+          <span id="val-red-tag" class="btn-value red-tag">0</span>
+          <span class="btn-status">顯示中</span>
+        </div>
+        <div id="btn-yellow-tag" class="stat-btn yellow-tag-bg" onclick="toggleRedYellowTag('yellow')">
+          <span class="btn-label yellow-tag">黃單</span>
+          <span id="val-yellow-tag" class="btn-value yellow-tag">0</span>
+          <span class="btn-status">顯示中</span>
+        </div>
       </div>
     </div>
 
@@ -180,6 +182,7 @@
       };
       let visibility = { collapse: true, extensive: true, moderate: true, slight: true };
       let loadedLayers = {};
+      let initialZoomDone = false;
       
       // 紅黃單資料管理
       let redYellowData = [];
@@ -387,27 +390,39 @@
             const type = cols[5]?.trim();
             const source = cols[6]?.trim();
             const modelId = cols[7]?.trim();
-            
+
             if (!name || isNaN(lon) || isNaN(lat) || !type) continue;
-            
+
             redYellowData.push({
               name, lon, lat, city, town, type, source, modelId
             });
-            
+
             if (type === '紅單') counts.red++;
             else if (type === '黃單') counts.yellow++;
+          }
+
+          if (redYellowData.length === 0) {
+            hideRedYellowSection();
+            return;
           }
 
           // 更新統計數字
           document.getElementById('val-red-tag').innerText = counts.red.toLocaleString();
           document.getElementById('val-yellow-tag').innerText = counts.yellow.toLocaleString();
-          
+
           // 建立圖層
           await createRedYellowLayer();
-          
+
         } catch (err) {
-          console.warn("紅黃單資料載入失敗:", err);
+          console.warn("紅黃單資料載入失敗，隱藏紅黃單區塊:", err);
+          hideRedYellowSection();
         }
+      }
+
+      // 隱藏紅黃單儀表板區塊（無資料時呼叫）
+      function hideRedYellowSection() {
+        const section = document.getElementById('redYellowSection');
+        if (section) section.style.display = 'none';
       }
       
       // 建立紅黃單圖層
@@ -650,9 +665,9 @@
               uniqueValueInfos: uvInfos,
               defaultSymbol: bgSym
             });
-          } catch (e) { 
+          } catch (e) {
             // 圖層載入失敗，但不影響其他圖層
-            
+
             // 顯示錯誤訊息但不中斷其他圖層
             const errorInfo = document.getElementById('infoBox');
             if (!errorInfo.innerHTML.includes('圖層載入失敗')) {
@@ -660,6 +675,75 @@
             }
           }
         }
+
+        if (!initialZoomDone) {
+          initialZoomDone = true;
+          zoomToDamageExtent();
+        }
+      }
+
+      // 縮放到災區範圍
+      function zoomToDamageExtent() {
+        // 主要：用紅黃單座標算中心與高度（以 5%-95% 百分位裁切離群值）
+        if (redYellowData && redYellowData.length > 0) {
+          // 先以臺灣大範圍過濾掉明顯壞值（lon/lat 為 0 或國外座標）
+          const validPoints = redYellowData.filter(item =>
+            item.lon >= 119 && item.lon <= 122.5 &&
+            item.lat >= 21.5 && item.lat <= 25.5
+          );
+          if (validPoints.length === 0) {
+            console.warn('zoomToDamageExtent: 無臺灣境內紅黃單點');
+            return;
+          }
+
+          const lons = validPoints.map(p => p.lon).sort((a, b) => a - b);
+          const lats = validPoints.map(p => p.lat).sort((a, b) => a - b);
+          const n = lons.length;
+          // 5%-95%：保留大部分災區範圍，只剔除最極端離群值
+          const lo = Math.floor(n * 0.05);
+          const hi = Math.max(lo, Math.ceil(n * 0.95) - 1);
+          const xmin = lons[lo], xmax = lons[hi];
+          const ymin = lats[lo], ymax = lats[hi];
+
+          const centerLon = (xmin + xmax) / 2;
+          const centerLat = (ymin + ymax) / 2;
+          const spanDeg = Math.max((xmax - xmin), (ymax - ymin), 0.02);
+          const altitude = Math.max(5000, Math.min(30000, spanDeg * 111000 * 1.0));
+
+          // 依 tilt 角度補償，讓 look-at 點落在資料中心
+          const tiltDeg = 55;
+          const lookAtOffsetDeg = altitude * Math.tan(tiltDeg * Math.PI / 180) / 111000;
+
+          console.log(`zoomToDamageExtent: ${n} 個有效點 (clip 5%-95%), center=[${centerLon.toFixed(4)}, ${centerLat.toFixed(4)}], spanDeg=${spanDeg.toFixed(4)}, altitude=${Math.round(altitude)}m, latOffset=${lookAtOffsetDeg.toFixed(4)}`);
+
+          view.goTo({
+            position: [centerLon, centerLat - lookAtOffsetDeg, altitude],
+            tilt: tiltDeg,
+            heading: 0
+          }, { duration: 2000, easing: "in-out-expo" })
+            .catch(err => console.warn('goTo failed', err));
+          return;
+        }
+
+        // Fallback：用受影響縣市 SceneLayer 的 fullExtent 聯集
+        const extents = [];
+        for (const config of countyConfigs) {
+          const layer = loadedLayers[config.name];
+          if (layer && layer.fullExtent) extents.push(layer.fullExtent);
+        }
+        if (extents.length === 0) {
+          console.warn('zoomToDamageExtent: 無座標資料，跳過縮放');
+          return;
+        }
+        let unioned = extents[0].clone();
+        for (let i = 1; i < extents.length; i++) {
+          try { unioned = unioned.union(extents[i]); } catch (e) {}
+        }
+        console.log(`zoomToDamageExtent fallback: ${extents.length} 個縣市 fullExtent`);
+        view.goTo(
+          { target: unioned, tilt: 55 },
+          { duration: 2000, easing: "in-out-expo" }
+        ).catch(err => console.warn('goTo failed', err));
       }
 
       // 3. 圖層切換 UI 邏輯

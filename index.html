@@ -171,6 +171,13 @@
       ];
 
       let damageData = [];
+      let damageMap = {};
+      const statusLabels = {
+        collapse: "完全損壞",
+        extensive: "嚴重損壞",
+        moderate: "中度損壞",
+        slight: "輕微損壞"
+      };
       let visibility = { collapse: true, extensive: true, moderate: true, slight: true };
       let loadedLayers = {};
       
@@ -206,7 +213,9 @@
             
                         
             if (!buildId || !s) continue;
-            damageData.push({ id: buildId, status: s, county: county });
+            const entry = { id: buildId, status: s, county: county, township: township };
+            damageData.push(entry);
+            damageMap[buildId] = entry;
             if (counts.hasOwnProperty(s)) {
               counts[s]++;
             } else {
@@ -495,8 +504,21 @@
               type: item.type,
               city: item.city,
               town: item.town,
+              location: `${item.city || ''}${item.town || ''}`,
+              source: item.source || '國土署',
               modelId: item.modelId,
               placedOnTop: !!buildingInfo
+            },
+            popupTemplate: {
+              title: "{type}",
+              content: [{
+                type: "fields",
+                fieldInfos: [
+                  { fieldName: "location", label: "地點" },
+                  { fieldName: "type", label: "狀態" },
+                  { fieldName: "source", label: "資料來源" }
+                ]
+              }]
             }
           });
           
@@ -590,12 +612,32 @@
           try {
             let layer;
             if (!loadedLayers[config.name]) {
-              layer = new SceneLayer({ 
-                url: config.url, 
-                title: config.name, 
-                outFields: ["BUILD_ID"]
+              layer = new SceneLayer({
+                url: config.url,
+                title: config.name,
+                outFields: ["BUILD_ID", "BUILD_H", "BUILD_NO"],
+                popupTemplate: {
+                  title: "建物 {BUILD_ID}",
+                  outFields: ["BUILD_ID", "BUILD_H", "BUILD_NO"],
+                  content: function(feature) {
+                    const a = feature.graphic.attributes;
+                    const d = damageMap[a.BUILD_ID];
+                    const location = d ? `${d.county || ''}${d.township || ''}` : '無資料';
+                    const statusLabel = d ? (statusLabels[d.status] || d.status) : '無資料';
+                    const buildH = (a.BUILD_H == null || a.BUILD_H === '') ? 'NA' : `${a.BUILD_H} 公尺`;
+                    const buildNo = (a.BUILD_NO == null || a.BUILD_NO === '') ? 'NA' : a.BUILD_NO;
+                    return `
+                      <table class="esri-widget__table">
+                        <tr><th>地點</th><td>${location}</td></tr>
+                        <tr><th>建物高度</th><td>${buildH}</td></tr>
+                        <tr><th>建物樓層數</th><td>${buildNo}</td></tr>
+                        <tr><th>損壞程度</th><td>${statusLabel}</td></tr>
+                      </table>
+                    `;
+                  }
+                }
               });
-              
+
               await layer.load();
               arcgisMap.add(layer);
               loadedLayers[config.name] = layer;

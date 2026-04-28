@@ -48,10 +48,10 @@
     .btn-status { font-size: 9px; font-weight: bold; color: #94a3b8; }
 
     /* 各等級顏色 */
-    .collapse { color: #ef4444; } .collapse-bg { border-color: #fee2e2; }
-    .extensive { color: #f59e0b; } .extensive-bg { border-color: #ffedd5; }
-    .moderate { color: #eab308; } .moderate-bg { border-color: #fef9c3; }
-    .slight { color: #22c55e; } .slight-bg { border-color: #dcfce7; }
+    .collapse { color: #f9a7b3; } .collapse-bg { border-color: #fee9ec; }
+    .extensive { color: #ffd18d; } .extensive-bg { border-color: #fff4e3; }
+    .moderate { color: #a4e3fc; } .moderate-bg { border-color: #e8f8fe; }
+    .slight { color: #b8b8b8; } .slight-bg { border-color: #ededed; }
     
     /* 紅黃單顏色 */
     .red-tag { color: #dc2626; } .red-tag-bg { border-color: #fecaca; }
@@ -256,10 +256,10 @@
         
         // 資料和顏色設定
         const data = [
-          { label: '完全損壞', value: counts.collapse, color: '#ef4444', key: 'collapse' },
-          { label: '嚴重損壞', value: counts.extensive, color: '#f59e0b', key: 'extensive' },
-          { label: '中度損壞', value: counts.moderate, color: '#eab308', key: 'moderate' },
-          { label: '輕微損壞', value: counts.slight, color: '#22c55e', key: 'slight' }
+          { label: '完全損壞', value: counts.collapse, color: '#f9a7b3', key: 'collapse' },
+          { label: '嚴重損壞', value: counts.extensive, color: '#ffd18d', key: 'extensive' },
+          { label: '中度損壞', value: counts.moderate, color: '#a4e3fc', key: 'moderate' },
+          { label: '輕微損壞', value: counts.slight, color: '#b8b8b8', key: 'slight' }
         ];
         
         // 計算總數和角度
@@ -610,10 +610,10 @@
 
       async function applyVisualization() {
         const symbols = {
-          collapse: visibility.collapse ? createSym([255, 0, 0, 0.9]) : bgSym,      // 鮮紅色
-          extensive: visibility.extensive ? createSym([255, 165, 0, 0.9]) : bgSym, // 鮮橙色  
-          moderate: visibility.moderate ? createSym([255, 255, 0, 0.9]) : bgSym,    // 鮮黃色
-          slight: visibility.slight ? createSym([0, 255, 0, 0.9]) : bgSym           // 鮮綠色
+          collapse: visibility.collapse ? createSym([249, 167, 179, 0.9]) : bgSym,   // 完全
+          extensive: visibility.extensive ? createSym([255, 209, 141, 0.9]) : bgSym, // 嚴重
+          moderate: visibility.moderate ? createSym([164, 227, 252, 0.9]) : bgSym,   // 中度
+          slight: visibility.slight ? createSym([184, 184, 184, 0.9]) : bgSym        // 輕度
         };
 
         const uvInfos = damageData.map(d => ({

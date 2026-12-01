@@ -282,7 +282,7 @@
         damageData = []; damageMap = {};
         redYellowData = [];
         initialZoomDone = false;
-        redYellowRun++;
+        redYellowRun++; applyRun++;
         if (redYellowGraphicsLayer) { arcgisMap.remove(redYellowGraphicsLayer); redYellowGraphicsLayer = null; }
         Object.values(loadedLayers).forEach(l => { l.visible = false; });
         document.getElementById('redYellowSection').style.display = '';
@@ -714,7 +714,9 @@
 
       const bgSym = createSym([255, 255, 255, 0.3]); // 半透明白膜背景
 
+      let applyRun = 0;
       async function applyVisualization() {
+        const run = ++applyRun;
         const symbols = {
           collapse: visibility.collapse ? createSym([249, 167, 179, 0.9]) : bgSym,   // 完全
           extensive: visibility.extensive ? createSym([255, 209, 141, 0.9]) : bgSym, // 嚴重
@@ -766,10 +768,12 @@
               await layer.load();
               arcgisMap.add(layer);
               loadedLayers[config.name] = layer;
+              if (run !== applyRun) return; // 已切換事件或有更新的渲染請求
             } else {
               layer = loadedLayers[config.name];
             }
 
+            if (run !== applyRun) return;
             layer.visible = true;
             layer.renderer = new UniqueValueRenderer({
               field: "BUILD_ID",

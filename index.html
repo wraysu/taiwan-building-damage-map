@@ -204,12 +204,14 @@
 
       // ===== 資料來源設定 =====
       // type: 'local'  -> 讀取 ./data/events.json 內列出的事件（檔名不含 .csv）
+      // type: 'script' -> 透過 Apps Script 網頁應用程式讀取 Drive 資料夾 (見 apps-script/Code.gs)
       // type: 'drive'  -> 讀取 Google Drive 公開資料夾內所有 CSV
       //   Drive 資料夾需設為「知道連結的任何人可檢視」；apiKey 請在 Google Cloud
       //   啟用 Drive API 並限制 HTTP referrer（僅允許本網站網域）。
       // 命名規則：<事件名>.csv = 損壞狀態；<事件名>_紅黃單.csv = 紅黃單（選填）
       const DATA_SOURCE = {
-        type: 'local',
+        type: 'local',   // 'local' | 'script' (Apps Script 代理，建議) | 'drive' (Drive API)
+        scriptUrl: '',   // type:'script' 時填 Apps Script 網頁應用程式網址 (…/exec)
         driveFolderId: '',
         driveApiKey: ''
       };
@@ -247,7 +249,12 @@
           files[ev] = files[ev] || { damage: null, redYellow: null };
           files[ev][isRY ? 'redYellow' : 'damage'] = url;
         };
-        if (DATA_SOURCE.type === 'drive') {
+        if (DATA_SOURCE.type === 'script') {
+          const r = await fetch(DATA_SOURCE.scriptUrl);
+          if (!r.ok) throw new Error('Apps Script ' + r.status);
+          (await r.json()).forEach(f =>
+            add(f.name.replace(/\.csv$/i, ''), `${DATA_SOURCE.scriptUrl}?id=${encodeURIComponent(f.id)}`));
+        } else if (DATA_SOURCE.type === 'drive') {
           const q = encodeURIComponent(`'${DATA_SOURCE.driveFolderId}' in parents and trashed=false`);
           const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=1000&fields=files(id,name)&key=${DATA_SOURCE.driveApiKey}`);
           if (!r.ok) throw new Error('Drive API ' + r.status);

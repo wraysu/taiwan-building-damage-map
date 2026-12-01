@@ -20,7 +20,7 @@
     
     /* 控制面板 */
     #controlPanel {
-      position: absolute; top: 20px; right: 20px; width: 340px;
+      position: absolute; top: 20px; right: 20px; width: 380px;
       background: rgba(255, 255, 255, 0.98);
       padding: 24px;
       border-radius: 28px;
@@ -28,12 +28,12 @@
       z-index: 100;
       border-top: 10px solid #10b981;
     }
-    h3 { margin: 0; font-size: 22px; font-weight: 900; color: #1e293b; letter-spacing: -1px; }
+    h3 { margin: 0; font-size: 28px; font-weight: 900; color: #1e293b; letter-spacing: -1px; }
     #eventSelect {
-      width: 100%; margin-top: 10px; padding: 8px 10px; font-size: 14px;
+      width: 100%; margin-top: 10px; padding: 10px 12px; font-size: 16px;
       border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #1e293b;
     }
-    .desc { font-size: 12px; color: #64748b; margin: 8px 0 20px 0; line-height: 1.6; }
+    .desc { font-size: 14px; color: #64748b; margin: 8px 0 20px 0; line-height: 1.6; }
 
     /* 統計按鈕樣式 */
     .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
@@ -47,9 +47,9 @@
     .stat-btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
     .stat-btn.off { opacity: 0.5; filter: grayscale(1); background: #f8fafc; border-color: #e2e8f0; }
 
-    .btn-label { font-size: 10px; font-weight: 800; text-transform: uppercase; }
-    .btn-value { font-size: 18px; font-weight: 900; }
-    .btn-status { font-size: 9px; font-weight: bold; color: #94a3b8; }
+    .btn-label { font-size: 15px; font-weight: 800; text-transform: uppercase; }
+    .btn-value { font-size: 26px; font-weight: 900; }
+    .btn-status { font-size: 12px; font-weight: bold; color: #94a3b8; }
 
     /* 各等級顏色 */
     .collapse { color: #f9a7b3; } .collapse-bg { border-color: #fee9ec; }
@@ -63,7 +63,7 @@
 
     #infoBox {
       margin-top: 15px; padding: 12px; border-radius: 12px;
-      background: #f0f9ff; color: #0369a1; font-size: 11px; font-weight: 600;
+      background: #f0f9ff; color: #0369a1; font-size: 13px; font-weight: 600;
       border-left: 4px solid #10b981; line-height: 1.5;
     }
 
@@ -79,7 +79,7 @@
     }
     .chart-legend {
       margin-top: 12px; display: flex; justify-content: center; gap: 12px;
-      flex-wrap: wrap; font-size: 10px;
+      flex-wrap: wrap; font-size: 14px;
     }
     .legend-item {
       display: flex; align-items: center; gap: 4px;
@@ -97,35 +97,30 @@
 
   
   <div id="controlPanel">
-    <h3>災損儀表板</h3>
+    <h3>地震衝擊風險</h3>
     <select id="eventSelect" disabled><option>載入事件清單中…</option></select>
     <p class="desc" id="sourceDesc">點擊卡片可切換該等級建物在「彩色標記」與「灰階白膜」之間切換。</p>
 
     <div class="stats-grid">
       <div id="btn-collapse" class="stat-btn collapse-bg" onclick="toggleVisibility('collapse')">
-        <span class="btn-label collapse">完全損壞</span>
+        <span class="btn-label collapse">高風險</span>
         <span id="val-collapse" class="btn-value collapse">0</span>
         <span class="btn-status">顯示中</span>
       </div>
       <div id="btn-extensive" class="stat-btn extensive-bg" onclick="toggleVisibility('extensive')">
-        <span class="btn-label extensive">嚴重損壞</span>
+        <span class="btn-label extensive">中風險</span>
         <span id="val-extensive" class="btn-value extensive">0</span>
         <span class="btn-status">顯示中</span>
       </div>
       <div id="btn-moderate" class="stat-btn moderate-bg" onclick="toggleVisibility('moderate')">
-        <span class="btn-label moderate">中度損壞</span>
+        <span class="btn-label moderate">低風險</span>
         <span id="val-moderate" class="btn-value moderate">0</span>
-        <span class="btn-status">顯示中</span>
-      </div>
-      <div id="btn-slight" class="stat-btn slight-bg" onclick="toggleVisibility('slight')">
-        <span class="btn-label slight">輕微損壞</span>
-        <span id="val-slight" class="btn-value slight">0</span>
         <span class="btn-status">顯示中</span>
       </div>
     </div>
     
     <div id="redYellowSection">
-      <h4 style="margin: 15px 0 10px 0; font-size: 14px; font-weight: 700; color: #1e293b;">紅黃單圖層</h4>
+      <h4 style="margin: 15px 0 10px 0; font-size: 18px; font-weight: 700; color: #1e293b;">紅黃單圖層</h4>
       <div class="red-yellow-grid">
         <div id="btn-red-tag" class="stat-btn red-tag-bg" onclick="toggleRedYellowTag('red')">
           <span class="btn-label red-tag">紅單</span>
@@ -143,7 +138,7 @@
     <div id="infoBox">正在讀取數據...</div>
     
     <div id="pieChartContainer">
-      <h4 style="margin: 0 0 10px 0; font-size: 14px; font-weight: 700; color: #1e293b;">損壞等級分佈</h4>
+      <h4 style="margin: 0 0 10px 0; font-size: 18px; font-weight: 700; color: #1e293b;">風險等級分布</h4>
       <canvas id="pieChart"></canvas>
       <div class="chart-legend" id="chartLegend"></div>
     </div>
@@ -180,10 +175,10 @@
       let damageData = [];
       let damageMap = {};
       const statusLabels = {
-        collapse: "完全損壞",
-        extensive: "嚴重損壞",
-        moderate: "中度損壞",
-        slight: "輕微損壞"
+        collapse: "高風險",
+        extensive: "中風險",
+        moderate: "低風險",
+        slight: "未列入風險等級"
       };
       let visibility = { collapse: true, extensive: true, moderate: true, slight: true };
       let loadedLayers = {};
@@ -282,7 +277,7 @@
         Object.values(loadedLayers).forEach(l => { l.visible = false; });
         document.getElementById('redYellowSection').style.display = '';
         ['red-tag', 'yellow-tag'].forEach(k => document.getElementById('val-' + k).innerText = '0');
-        ['collapse', 'extensive', 'moderate', 'slight'].forEach(k => document.getElementById('val-' + k).innerText = '0');
+        ['collapse', 'extensive', 'moderate'].forEach(k => document.getElementById('val-' + k).innerText = '0');
       }
 
       let loadToken = 0;
@@ -325,9 +320,8 @@
           document.getElementById('val-collapse').innerText = counts.collapse.toLocaleString();
           document.getElementById('val-extensive').innerText = counts.extensive.toLocaleString();
           document.getElementById('val-moderate').innerText = counts.moderate.toLocaleString();
-          document.getElementById('val-slight').innerText = counts.slight.toLocaleString();
           
-          document.getElementById('infoBox').innerHTML = `✅ 數據載入成功。總計 ${damageData.length.toLocaleString()} 筆建物資料。<br>點擊上方卡片或圓餅圖可切換圖層顯示。`;
+          document.getElementById('infoBox').innerHTML = `✅ 數據載入成功。共 ${(counts.collapse + counts.extensive + counts.moderate).toLocaleString()} 筆風險建物資料。<br>點擊上方卡片或圓餅圖可切換圖層顯示。`;
           drawPieChart(counts);
           await loadRedYellowData(files.redYellow, token);
           if (token !== loadToken) return;
@@ -353,10 +347,9 @@
         
         // 資料和顏色設定
         const data = [
-          { label: '完全損壞', value: counts.collapse, color: '#f9a7b3', key: 'collapse' },
-          { label: '嚴重損壞', value: counts.extensive, color: '#ffd18d', key: 'extensive' },
-          { label: '中度損壞', value: counts.moderate, color: '#a4e3fc', key: 'moderate' },
-          { label: '輕微損壞', value: counts.slight, color: '#b8b8b8', key: 'slight' }
+          { label: '高風險', value: counts.collapse, color: '#f9a7b3', key: 'collapse' },
+          { label: '中風險', value: counts.extensive, color: '#ffd18d', key: 'extensive' },
+          { label: '低風險', value: counts.moderate, color: '#a4e3fc', key: 'moderate' }
         ];
         
         // 計算總數和角度
@@ -711,7 +704,7 @@
           collapse: visibility.collapse ? createSym([249, 167, 179, 0.9]) : bgSym,   // 完全
           extensive: visibility.extensive ? createSym([255, 209, 141, 0.9]) : bgSym, // 嚴重
           moderate: visibility.moderate ? createSym([164, 227, 252, 0.9]) : bgSym,   // 中度
-          slight: visibility.slight ? createSym([184, 184, 184, 0.9]) : bgSym        // 輕度
+          slight: bgSym // 輕微損壞不列入顯示
         };
 
         const uvInfos = damageData.map(d => ({
@@ -744,7 +737,7 @@
                         <tr><th>地點</th><td>${location}</td></tr>
                         <tr><th>建物高度</th><td>${buildH}</td></tr>
                         <tr><th>建物樓層數</th><td>${buildNo}</td></tr>
-                        <tr><th>損壞程度</th><td>${statusLabel}</td></tr>
+                        <tr><th>風險等級</th><td>${statusLabel}</td></tr>
                       </table>
                     `;
                   }

@@ -29,6 +29,10 @@
       border-top: 10px solid #10b981;
     }
     h3 { margin: 0; font-size: 22px; font-weight: 900; color: #1e293b; letter-spacing: -1px; }
+    #eventSelect {
+      width: 100%; margin-top: 10px; padding: 8px 10px; font-size: 14px;
+      border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #1e293b;
+    }
     .desc { font-size: 12px; color: #64748b; margin: 8px 0 20px 0; line-height: 1.6; }
 
     /* 統計按鈕樣式 */
@@ -93,8 +97,9 @@
 
   
   <div id="controlPanel">
-    <h3>災損儀表板 (20250121)</h3>
-    <p class="desc">系統自動從 <code>/data</code> 讀取 CSV。點擊卡片可切換該等級建物在「彩色標記」與「灰階白膜」之間切換。</p>
+    <h3>災損儀表板</h3>
+    <select id="eventSelect" disabled><option>載入事件清單中…</option></select>
+    <p class="desc" id="sourceDesc">點擊卡片可切換該等級建物在「彩色標記」與「灰階白膜」之間切換。</p>
 
     <div class="stats-grid">
       <div id="btn-collapse" class="stat-btn collapse-bg" onclick="toggleVisibility('collapse')">
@@ -197,18 +202,102 @@
         qualityProfile: "high"
       });
 
-      // 1. 自動從 data 資料夾讀取 CSV
-      async function loadCSV() {
+      // ===== 資料來源設定 =====
+      // type: 'local'  -> 讀取 ./data/events.json 內列出的事件（檔名不含 .csv）
+      // type: 'drive'  -> 讀取 Google Drive 公開資料夾內所有 CSV
+      //   Drive 資料夾需設為「知道連結的任何人可檢視」；apiKey 請在 Google Cloud
+      //   啟用 Drive API 並限制 HTTP referrer（僅允許本網站網域）。
+      // 命名規則：<事件名>.csv = 損壞狀態；<事件名>_紅黃單.csv = 紅黃單（選填）
+      const DATA_SOURCE = {
+        type: 'local',
+        driveFolderId: '',
+        driveApiKey: ''
+      };
+      const RY_SUFFIX = '_紅黃單';
+      let eventFiles = {}; // 事件名 -> { damage: url, redYellow: url|null }
+
+      function parseCSV(text) {
+        const rows = [];
+        let row = [], cur = '', q = false;
+        text = text.replace(/^\uFEFF/, '');
+        for (let i = 0; i < text.length; i++) {
+          const c = text[i];
+          if (q) {
+            if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+            else cur += c;
+          } else if (c === '"') q = true;
+          else if (c === ',') { row.push(cur); cur = ''; }
+          else if (c === '\n' || c === '\r') {
+            if (c === '\r' && text[i + 1] === '\n') i++;
+            row.push(cur); cur = '';
+            if (row.some(x => x.trim() !== '')) rows.push(row);
+            row = [];
+          } else cur += c;
+        }
+        row.push(cur);
+        if (row.some(x => x.trim() !== '')) rows.push(row);
+        return rows;
+      }
+
+      async function listEvents() {
+        const files = {};
+        const add = (name, url) => {
+          const isRY = name.endsWith(RY_SUFFIX);
+          const ev = isRY ? name.slice(0, -RY_SUFFIX.length) : name;
+          files[ev] = files[ev] || { damage: null, redYellow: null };
+          files[ev][isRY ? 'redYellow' : 'damage'] = url;
+        };
+        if (DATA_SOURCE.type === 'drive') {
+          const q = encodeURIComponent(`'${DATA_SOURCE.driveFolderId}' in parents and trashed=false`);
+          const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=1000&fields=files(id,name)&key=${DATA_SOURCE.driveApiKey}`);
+          if (!r.ok) throw new Error('Drive API ' + r.status);
+          (await r.json()).files.filter(f => /\.csv$/i.test(f.name)).forEach(f =>
+            add(f.name.replace(/\.csv$/i, ''),
+                `https://www.googleapis.com/drive/v3/files/${f.id}?alt=media&key=${DATA_SOURCE.driveApiKey}`));
+        } else {
+          const r = await fetch('./data/events.json');
+          if (!r.ok) throw new Error('events.json Not Found');
+          (await r.json()).forEach(n => add(n, `./data/${encodeURIComponent(n)}.csv`));
+          // 本機模式：紅黃單檔存在才使用
+          for (const ev of Object.keys(files)) {
+            files[ev].redYellow = `./data/${encodeURIComponent(ev + RY_SUFFIX)}.csv`;
+          }
+        }
+        return Object.fromEntries(Object.entries(files).filter(([, v]) => v.damage).sort(([a], [b]) => b.localeCompare(a)));
+      }
+
+      // 切換事件前，清除上一個事件的狀態與圖層
+      function resetEventState() {
+        damageData = []; damageMap = {};
+        redYellowData = [];
+        initialZoomDone = false;
+        if (redYellowGraphicsLayer) { arcgisMap.remove(redYellowGraphicsLayer); redYellowGraphicsLayer = null; }
+        Object.values(loadedLayers).forEach(l => { l.visible = false; });
+        document.getElementById('redYellowSection').style.display = '';
+        ['red-tag', 'yellow-tag'].forEach(k => document.getElementById('val-' + k).innerText = '0');
+        ['collapse', 'extensive', 'moderate', 'slight'].forEach(k => document.getElementById('val-' + k).innerText = '0');
+      }
+
+      let loadToken = 0;
+      async function loadEvent(name) {
+        const token = ++loadToken;
+        resetEventState();
+        document.getElementById('infoBox').innerHTML = `正在讀取「${name}」…`;
+        await loadCSV(eventFiles[name], token);
+      }
+
+      // 1. 讀取所選事件的損壞狀態 CSV
+      async function loadCSV(files, token) {
         try {
-          const response = await fetch('./data/EQEvt_20250121損壞狀態.csv');
+          const response = await fetch(files.damage);
           if (!response.ok) throw new Error("CSV Not Found");
           const text = await response.text();
-          const lines = text.split(/\r?\n/);
+          if (token !== loadToken) return;
+          const lines = parseCSV(text);
           const counts = { collapse: 0, extensive: 0, moderate: 0, slight: 0 };
 
           for (let i = 1; i < lines.length; i++) {
-            if (!lines[i]) continue;
-            const cols = lines[i].split(',');
+            const cols = lines[i];
             const county = cols[1]?.trim(); // 縣市
             const township = cols[2]?.trim(); // 鄉鎮
             const buildId = cols[3]?.trim(); // 建築ID
@@ -233,7 +322,8 @@
           
           document.getElementById('infoBox').innerHTML = `✅ 數據載入成功。總計 ${damageData.length.toLocaleString()} 筆建物資料。<br>點擊上方卡片或圓餅圖可切換圖層顯示。`;
           drawPieChart(counts);
-          await loadRedYellowData();
+          await loadRedYellowData(files.redYellow, token);
+          if (token !== loadToken) return;
           applyVisualization();
         } catch (err) {
           document.getElementById('infoBox').innerHTML = "⚠️ 讀取失敗：請確認 data 資料夾內有 CSV 檔案。";
@@ -371,17 +461,18 @@
       }
 
       // 紅黃單資料載入函數
-      async function loadRedYellowData() {
+      async function loadRedYellowData(url, token) {
         try {
-          const response = await fetch('./data/0121大埔地震紅黃單_MDUES-2.csv');
+          if (!url) throw new Error("此事件無紅黃單檔");
+          const response = await fetch(url);
           if (!response.ok) throw new Error("紅黃單 CSV Not Found");
           const text = await response.text();
-          const lines = text.split(/\r?\n/);
+          if (token !== loadToken) return;
+          const lines = parseCSV(text);
           const counts = { red: 0, yellow: 0 };
 
           for (let i = 1; i < lines.length; i++) {
-            if (!lines[i]) continue;
-            const cols = lines[i].split(',');
+            const cols = lines[i];
             const name = cols[0]?.trim();
             const lon = parseFloat(cols[1]?.trim());
             const lat = parseFloat(cols[2]?.trim());
@@ -660,6 +751,7 @@
               layer = loadedLayers[config.name];
             }
 
+            layer.visible = true;
             layer.renderer = new UniqueValueRenderer({
               field: "BUILD_ID",
               uniqueValueInfos: uvInfos,
@@ -803,8 +895,23 @@
         drawPieChart(counts);
       }
 
-      view.when(() => {
-        loadCSV();
+      view.when(async () => {
+        const sel = document.getElementById('eventSelect');
+        try {
+          eventFiles = await listEvents();
+          const names = Object.keys(eventFiles);
+          if (!names.length) throw new Error('no events');
+          sel.innerHTML = names.map(n => `<option value="${n}">${n}</option>`).join('');
+          sel.disabled = false;
+          sel.onchange = () => { history.replaceState(null, '', '?event=' + encodeURIComponent(sel.value)); loadEvent(sel.value); };
+          const wanted = new URLSearchParams(location.search).get('event');
+          if (wanted && eventFiles[wanted]) sel.value = wanted;
+          loadEvent(sel.value);
+        } catch (err) {
+          console.warn(err);
+          sel.innerHTML = '<option>無可用事件</option>';
+          document.getElementById('infoBox').innerHTML = "⚠️ 讀取事件清單失敗：請確認資料來源設定 (DATA_SOURCE)。";
+        }
       });
     });
   </script>

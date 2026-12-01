@@ -28,15 +28,17 @@
 
 ## 🗂️ 資料來源
 
-### 建物損壞資料
-- **檔案**：`data/EQEvt_20250121損壞狀態.csv`
-- **欄位**：`EQID, County, Township, BUILD_ID, status`
-- **來源**：地震損壞評估資料
+面板上方的下拉選單可切換地震事件。事件由 CSV 檔名決定：
 
-### 紅黃單資料  
-- **檔案**：`data/0121大埔地震紅黃單_MDUES-2.csv`
-- **欄位**：`dmg_name, dmg_lon, dmg_lat, dmg_city, dmg_town, type, MODEL_NAME`
-- **來源**：國土署災害標註資料
+- `<事件名>.csv`：建物損壞狀態（欄位 `EQID, County, Township, BUILD_ID, status`）
+- `<事件名>_紅黃單.csv`：紅黃單（選填，欄位 `dmg_name, dmg_lon, dmg_lat, dmg_city, dmg_town, type, dmg_sorce, MODEL_NAME`）
+
+在 `index.html` 的 `DATA_SOURCE` 設定來源：
+
+- `type: 'local'`：讀取 `data/events.json`（事件名陣列）與 `data/*.csv`
+- `type: 'drive'`：讀取 Google Drive 資料夾內所有 CSV。資料夾需設為「知道連結者可檢視」，並填入 `driveFolderId` 與 `driveApiKey`（Google Cloud 啟用 Drive API，API key 限制 HTTP referrer）。新增事件只要把 CSV 丟進資料夾即可。
+
+可用 `?event=事件名` 直接開啟指定事件。
 
 ## 🛠️ 技術架構
 

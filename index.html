@@ -190,6 +190,7 @@
       let redYellowData = [];
       let redYellowVisibility = { red: true, yellow: true };
       let redYellowGraphicsLayer = null;
+      let redYellowRun = 0;
       let buildingGeometryCache = {}; // 快取建物幾何資訊
 
       const arcgisMap = new Map({ basemap: "satellite", ground: "world-elevation" });
@@ -281,6 +282,7 @@
         damageData = []; damageMap = {};
         redYellowData = [];
         initialZoomDone = false;
+        redYellowRun++;
         if (redYellowGraphicsLayer) { arcgisMap.remove(redYellowGraphicsLayer); redYellowGraphicsLayer = null; }
         Object.values(loadedLayers).forEach(l => { l.visible = false; });
         document.getElementById('redYellowSection').style.display = '';
@@ -546,13 +548,18 @@
       async function updateRedYellowGraphics() {
         if (!redYellowGraphicsLayer) return;
         
-        redYellowGraphicsLayer.removeAll();
+        // 每次更新遞增序號；切換事件或重複切換時，舊的非同步迴圈會自行中止，避免舊資料混入新圖層
+        const run = ++redYellowRun;
+        const targetLayer = redYellowGraphicsLayer;
+        const items = redYellowData;
+        targetLayer.removeAll();
         
-        for (const item of redYellowData) {
+        for (const item of items) {
           if (!redYellowVisibility[item.type === '紅單' ? 'red' : 'yellow']) continue;
           
           // 嘗試匹配建物並獲取幾何資訊
           const buildingInfo = await getBuildingGeometry(item.modelId);
+          if (run !== redYellowRun) return;
           
           let point;
           if (buildingInfo) {
@@ -636,7 +643,7 @@
             }
           });
           
-          redYellowGraphicsLayer.add(graphic);
+          targetLayer.add(graphic);
         }
       }
       

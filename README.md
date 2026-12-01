@@ -36,6 +36,7 @@
 在 `index.html` 的 `DATA_SOURCE` 設定來源：
 
 - `type: 'local'`：讀取 `data/events.json`（事件名陣列）與 `data/*.csv`
+- `type: 'script'`（目前使用）：透過 Apps Script 網頁應用程式讀取 Drive 資料夾，腳本見 `apps-script/Code.gs`，免 API key。紅黃單檔震後才上傳，缺檔時自動隱藏紅黃單區塊
 - `type: 'drive'`：讀取 Google Drive 資料夾內所有 CSV。資料夾需設為「知道連結者可檢視」，並填入 `driveFolderId` 與 `driveApiKey`（Google Cloud 啟用 Drive API，API key 限制 HTTP referrer）。新增事件只要把 CSV 丟進資料夾即可。
 
 可用 `?event=事件名` 直接開啟指定事件。

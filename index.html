@@ -210,8 +210,8 @@
       //   啟用 Drive API 並限制 HTTP referrer（僅允許本網站網域）。
       // 命名規則：<事件名>.csv = 損壞狀態；<事件名>_紅黃單.csv = 紅黃單（選填）
       const DATA_SOURCE = {
-        type: 'local',   // 'local' | 'script' (Apps Script 代理，建議) | 'drive' (Drive API)
-        scriptUrl: '',   // type:'script' 時填 Apps Script 網頁應用程式網址 (…/exec)
+        type: 'script',  // 'local' | 'script' (Apps Script 代理，建議) | 'drive' (Drive API)
+        scriptUrl: 'https://script.google.com/macros/s/AKfycbwm4QAMFZDYo5w7YzydJNI_TVnor8GrHmiqqA01aSHkap5GbUO_4bVkm-T80Hke25J-/exec',   // type:'script' 時填 Apps Script 網頁應用程式網址 (…/exec)
         driveFolderId: '',
         driveApiKey: ''
       };

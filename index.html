@@ -265,7 +265,13 @@
             files[ev].redYellow = `./data/${encodeURIComponent(ev + RY_SUFFIX)}.csv`;
           }
         }
-        return Object.fromEntries(Object.entries(files).filter(([, v]) => v.damage).sort(([a], [b]) => b.localeCompare(a)));
+        // 依檔名中的 8 位數日期 (YYYYMMDD) 由新到舊排序；無日期者排最後
+        const dateOf = n => (n.match(/(?<!\d)(\d{8})(?!\d)/) || [])[1] || '';
+        return Object.fromEntries(Object.entries(files).filter(([, v]) => v.damage).sort(([a], [b]) => {
+          const da = dateOf(a), db = dateOf(b);
+          if (da !== db) return da && db ? db.localeCompare(da) : (da ? -1 : 1);
+          return a.localeCompare(b);
+        }));
       }
 
       // 切換事件前，清除上一個事件的狀態與圖層

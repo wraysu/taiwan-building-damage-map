@@ -167,9 +167,11 @@
       });
 
       const countyConfigs = [
-        { name: "嘉義縣", url: "https://i3s.nlsc.gov.tw/building/i3s/SceneServer/layers/14" },
+        { name: "嘉義縣", url: "https://i3s.nlsc.gov.tw/building/i3s/SceneServer/layers/15" },
         { name: "臺南市", url: "https://i3s.nlsc.gov.tw/building/i3s/SceneServer/layers/3" },
-        { name: "嘉義市", url: "https://i3s.nlsc.gov.tw/building/i3s/SceneServer/layers/8" }
+        { name: "嘉義市", url: "https://i3s.nlsc.gov.tw/building/i3s/SceneServer/layers/8" },
+        { name: "花蓮縣", url: "https://i3s.nlsc.gov.tw/building/i3s/SceneServer/layers/17" },
+        { name: "臺東縣", url: "https://i3s.nlsc.gov.tw/building/i3s/SceneServer/layers/18" }
       ];
 
       let damageData = [];
@@ -719,6 +721,10 @@
 
         const affectedCounties = [...new Set(damageData.map(d => d.county))];
         const targetConfigs = countyConfigs.filter(c => affectedCounties.includes(c.name));
+        const missing = affectedCounties.filter(n => n && !countyConfigs.some(c => c.name === n));
+        if (missing.length) {
+          document.getElementById('infoBox').innerHTML += `<br>⚠️ 尚未設定 3D 建物圖層的縣市：${missing.join('、')}`;
+        }
 
         for (const config of targetConfigs) {
           try {

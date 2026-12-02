@@ -268,8 +268,8 @@
             files[ev].redYellow = `./data/${encodeURIComponent(ev + RY_SUFFIX)}.csv`;
           }
         }
-        // 依檔名中的 8 位數日期 (YYYYMMDD) 由新到舊排序；無日期者排最後
-        const dateOf = n => (n.match(/(?<!\d)(\d{8})(?!\d)/) || [])[1] || '';
+        // 依檔名中的日期時間 (YYYYMMDD / YYYYMMDDHHmm / YYYYMMDDHHmmss) 由新到舊排序；無日期者排最後
+        const dateOf = n => ((n.match(/(?<!\d)(\d{8}(?:\d{4}(?:\d{2})?)?)(?!\d)/) || [])[1] || '').padEnd(14, '0');
         return Object.fromEntries(Object.entries(files).filter(([, v]) => v.damage).sort(([a], [b]) => {
           const da = dateOf(a), db = dateOf(b);
           if (da !== db) return da && db ? db.localeCompare(da) : (da ? -1 : 1);

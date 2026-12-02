@@ -290,6 +290,16 @@
         ['collapse', 'extensive', 'moderate'].forEach(k => document.getElementById('val-' + k).innerText = '0');
       }
 
+      // 選單顯示用：EQEvt_202501210017損壞狀態 -> 2025-01-21 00:17 損壞狀態
+      function eventLabel(name) {
+        const m = name.match(/(?<!\d)(\d{4})(\d{2})(\d{2})(?:(\d{2})(\d{2})(\d{2})?)?(?!\d)/);
+        if (!m) return name;
+        let t = `${m[1]}-${m[2]}-${m[3]}`;
+        if (m[4]) t += ` ${m[4]}:${m[5]}`;
+        const rest = (name.slice(0, m.index).replace(/^EQEvt_?/i, '') + ' ' + name.slice(m.index + m[0].length)).trim();
+        return rest ? `${t} ${rest}` : t;
+      }
+
       let loadToken = 0;
       async function loadEvent(name) {
         const token = ++loadToken;
@@ -924,7 +934,7 @@
           eventFiles = await listEvents();
           const names = Object.keys(eventFiles);
           if (!names.length) throw new Error('no events');
-          sel.innerHTML = names.map(n => `<option value="${n}">${n}</option>`).join('');
+          sel.innerHTML = names.map(n => `<option value="${n}">${eventLabel(n)}</option>`).join('');
           sel.disabled = false;
           sel.onchange = () => { history.replaceState(null, '', '?event=' + encodeURIComponent(sel.value)); loadEvent(sel.value); };
           const wanted = new URLSearchParams(location.search).get('event');
